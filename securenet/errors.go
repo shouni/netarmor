@@ -33,6 +33,11 @@ var (
 
 	// ErrRedirectDowngrade reports that a redirect from https to http was refused.
 	ErrRedirectDowngrade = errors.New("securenet: redirect downgrade")
+
+	// ErrInvalidBlockedCIDR reports that WithBlockedCIDRs was given a CIDR it could not parse.
+	// Every validation and connection made with such options fails with it: a blocklist
+	// entry that is silently dropped would leave open exactly what the caller meant to close.
+	ErrInvalidBlockedCIDR = errors.New("securenet: invalid blocked CIDR")
 )
 
 // BlockedIPError reports that a connection to a restricted network was blocked.

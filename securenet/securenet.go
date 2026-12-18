@@ -179,6 +179,9 @@ func (o *options) cloneBaseTransport() *http.Transport {
 // dialContext returns a dial function that resolves the name and validates the IP right before connecting.
 func (o *options) dialContext(dialer *net.Dialer) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if o.err != nil {
+			return nil, o.err
+		}
 		// net.Dialer.Timeout applies per DialContext call, so calling it once per
 		// resolved address could stretch the total to "number of addresses x timeout".
 		// As with the standard net.Dialer, bound the whole dial, name resolution included.
@@ -266,6 +269,9 @@ func (o *options) checkRedirect(req *http.Request, via []*http.Request) error {
 
 // validateURL validates the URL's scheme and hostname.
 func (o *options) validateURL(ctx context.Context, rawURL string) error {
+	if o.err != nil {
+		return o.err
+	}
 	parsed, err := url.ParseRequestURI(rawURL)
 	if err != nil {
 		return &URLError{URL: redactURLString(rawURL), Err: redactParseError(err)}
