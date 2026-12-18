@@ -2,6 +2,7 @@ package securenet
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -130,6 +131,9 @@ type options struct {
 	dialer         *net.Dialer
 	maxRedirects   int
 	allowDowngrade bool
+	// err is a configuration error found while applying options. When set, every
+	// validation and dial fails with it (fail-closed).
+	err error
 }
 
 // Option adjusts securenet's behavior.
@@ -194,7 +198,8 @@ func WithProxyFromEnvironment() Option {
 // WithAllowedCIDRs adds networks to which connections are allowed even when the
 // default policy would reject them. The allowlist takes precedence over every other check.
 //
-// Invalid CIDR notation is ignored. To validate it beforehand, use netip.ParsePrefix.
+// Invalid CIDR notation is ignored (fewer allowed networks only blocks more). To validate
+// it beforehand, use netip.ParsePrefix.
 func WithAllowedCIDRs(cidrs ...string) Option {
 	return func(o *options) {
 		for _, c := range cidrs {
@@ -216,13 +221,19 @@ func WithAllowedPrefixes(prefixes ...netip.Prefix) Option {
 
 // WithBlockedCIDRs adds networks to the default blocklist.
 //
-// Invalid CIDR notation is ignored. To validate it beforehand, use netip.ParsePrefix.
+// Invalid CIDR notation fails closed: ValidateURL and every connection made with these
+// options return an error wrapping ErrInvalidBlockedCIDR, rather than running with the
+// entry silently missing. (WithAllowedCIDRs ignores an invalid entry instead, since
+// dropping an allowlist entry only blocks more.)
 func WithBlockedCIDRs(cidrs ...string) Option {
 	return func(o *options) {
 		for _, c := range cidrs {
-			if pre, err := netip.ParsePrefix(c); err == nil {
-				o.policy.blocked = append(o.policy.blocked, pre.Masked())
+			pre, err := netip.ParsePrefix(c)
+			if err != nil {
+				o.err = errors.Join(o.err, fmt.Errorf("%w %q: %w", ErrInvalidBlockedCIDR, c, err))
+				continue
 			}
+			o.policy.blocked = append(o.policy.blocked, pre.Masked())
 		}
 	}
 }
