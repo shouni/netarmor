@@ -118,6 +118,7 @@ client := securenet.NewSafeHTTPClient(2*time.Second,
 `With...` のオプションは、名前解決の差し替え・プロキシの明示的な有効化・特定ネットワークの
 許可とブロック・ポリシーの緩和・Transport / Dialer の持ち込み・リダイレクトポリシーの
 6 系統です（一覧と個々の意味は godoc）。**許可の指定はブロックより優先されます。**
+`WithBlockedCIDRs` に解釈できない CIDR を渡すと、そのブロックが抜けたまま動くのではなく、検証も接続もすべて `ErrInvalidBlockedCIDR` で失敗します。許可リストの解釈できない指定は無視されます（ブロックが増えるだけなので）。
 
 リダイレクトで失敗した場合も型で判別できます。`http.Client` が返す `*url.Error` の包みは `errors.Is` / `errors.As` が透過します。
 

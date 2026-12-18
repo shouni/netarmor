@@ -118,6 +118,7 @@ client := securenet.NewSafeHTTPClient(2*time.Second,
 The `With...` options fall into six groups: swapping name resolution, explicitly enabling a proxy,
 allowing and blocking specific networks, relaxing the policy, bringing your own Transport / Dialer,
 and the redirect policy (see godoc for the full list and what each one does). **Allow rules take precedence over block rules.**
+An unparsable CIDR given to `WithBlockedCIDRs` fails closed: every validation and connection returns `ErrInvalidBlockedCIDR` rather than running without that block. An unparsable allowlist entry is ignored, since it can only block more.
 
 Redirect failures can be told apart by type as well. `errors.Is` / `errors.As` see through the `*url.Error` wrapper that `http.Client` returns.
 

@@ -333,12 +333,22 @@ func TestValidateURL_PolicyOptions(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid CIDR is ignored", func(t *testing.T) {
+	t.Run("invalid allowed CIDR is ignored", func(t *testing.T) {
 		err := securenet.ValidateURL(ctx, "https://internal.test/api",
 			securenet.WithResolver(testResolver),
 			securenet.WithAllowedCIDRs("not-a-cidr", "10.0.0.0/8"))
 		if err != nil {
 			t.Errorf("unexpected error: %v", err)
+		}
+	})
+
+	t.Run("invalid blocked CIDR fails closed", func(t *testing.T) {
+		// example.com resolves to a public address that would otherwise pass.
+		err := securenet.ValidateURL(ctx, "https://example.com/api",
+			securenet.WithResolver(testResolver),
+			securenet.WithBlockedCIDRs("93.184.216.0/24", "not-a-cidr"))
+		if !errors.Is(err, securenet.ErrInvalidBlockedCIDR) {
+			t.Errorf("expected securenet.ErrInvalidBlockedCIDR, got: %v", err)
 		}
 	})
 
@@ -432,6 +442,23 @@ func TestNewSafeHTTPClient(t *testing.T) {
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("resp.StatusCode: want %v, got %v", http.StatusOK, resp.StatusCode)
+		}
+	})
+
+	t.Run("invalid blocked CIDR refuses every connection", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		client := securenet.NewSafeHTTPClient(2*time.Second,
+			securenet.WithAllowLoopback(), securenet.WithBlockedCIDRs("not-a-cidr"))
+		resp, err := client.Get(server.URL)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		if !errors.Is(err, securenet.ErrInvalidBlockedCIDR) {
+			t.Errorf("expected securenet.ErrInvalidBlockedCIDR, got: %v", err)
 		}
 	})
 
